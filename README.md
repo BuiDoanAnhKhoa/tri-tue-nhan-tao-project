@@ -1,8 +1,7 @@
 # SpeedVision AI — Ước lượng vận tốc phương tiện giao thông từ một camera cố định
 
-> **Đồ án cuối kỳ môn Trí tuệ Nhân tạo** — **Nhóm 4** (Lớp 22DT4 / 22DT5)  
-> **Trường Đại học Bách khoa – Đại học Đà Nẵng** · **Khoa Điện tử - Trí tuệ nhân tạo**  
-> **Giảng viên hướng dẫn:** TS. Đào Duy Tuấn
+> **Dự án môn học / Dự án cá nhân về Thị giác máy tính & Trí tuệ nhân tạo**  
+> Phát hiện phương tiện (**YOLO11n**), theo dõi đa đối tượng (**ByteTrack**), hiệu chuẩn hình học (**Homography 4 điểm**) và ứng dụng Web kéo thả ROI (**FastAPI + HTML5 Canvas**).
 
 ---
 
@@ -25,7 +24,7 @@ Hệ thống hoạt động theo 4 bước rõ ràng:
 | **YOLO11n trên tập kiểm định VisDrone2019-DET** (548 ảnh, 21.238 hộp bao, 5 lớp) | Precision **54,7%** · Recall **40,1%** · mAP50 **41,2%** · mAP50–95 **24,8%** |
 | **Nhận diện xe máy (`motor` — cần quan tâm nhất)** | Precision **52,9%** · Recall **41,0%** · AP50 **40,8%** |
 | **Tốc độ xử lý YOLO11n + ByteTrack** (chuỗi giao lộ 275 khung hình) | GPU GTX 1650 SUPER: **76,1 FPS** (30,1 FPS trọn luồng xuất video) · CPU Ryzen 3 3100: **18,7 FPS** |
-| **Thực nghiệm mở rộng trên 13 video thực tế tại Việt Nam** | 9 clip TTNT + 4 clip Cầu Nguyễn Tri Phương: **2.443 mã ID** và **69.343 quan sát** có vận tốc |
+| **Thực nghiệm mở rộng trên 13 video thực tế góc camera trên cao** | **2.443 mã theo dõi đo được** và **69.343 bản ghi vận tốc** |
 
 ![Diễn biến Precision, Recall và mAP qua 128 epoch](report_visdrone/validation_metrics_by_epoch.png)
 
@@ -118,13 +117,3 @@ tri-tue-nhan-tao-project/
 ├── Dockerfile & docker-compose.yml
 └── README.md
 ```
-
----
-
-## 6. Thành viên thực hiện (Nhóm 4)
-
-| STT | Họ và tên | MSSV | Lớp | Tỷ lệ đóng góp |
-| :-: | :--- | :-: | :-: | :-: |
-| 1 | Bùi Đoàn Anh Khoa | 106220178 | 22DT5 | **40%** |
-| 2 | Lê Hữu Phước | 106220147 | 22DT4 | **33%** |
-| 3 | Nguyễn Văn Quốc | 106220188 | 22DT5 | **27%** |
