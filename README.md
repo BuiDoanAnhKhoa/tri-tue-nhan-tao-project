@@ -1,59 +1,130 @@
-# Vehicle speed estimation from a fixed bridge camera
+# SpeedVision AI — Ước lượng vận tốc phương tiện giao thông từ một camera cố định
 
-YOLO11n detects five vehicle classes, ByteTrack assigns IDs, and a calibrated road region converts vehicle motion to km/h. Training figures, configuration and CPU/GPU benchmarks are in report_visdrone/.
+> **Đồ án cuối kỳ môn Trí tuệ Nhân tạo** — **Nhóm 4** (Lớp 22DT4 / 22DT5)  
+> **Trường Đại học Bách khoa – Đại học Đà Nẵng** · **Khoa Điện tử - Trí tuệ nhân tạo**  
+> **Giảng viên hướng dẫn:** TS. Đào Duy Tuấn
 
-## Results
+---
 
-| Experiment | Result |
-| --- | --- |
-| YOLO11n on VisDrone-DET validation, five classes | 54.7% precision, 40.1% recall, 41.2% mAP50, 24.8% mAP50–95 |
-| Motorcycle detection on the same split | 52.9% precision, 41.0% recall, 40.8% AP50 |
-| YOLO11n + ByteTrack, GTX 1650 SUPER / Ryzen 3 3100 | 76.1 / 18.7 FPS on one 275-frame intersection sequence |
-| GPU pipeline including video and CSV export | 30.1 FPS on the same sequence |
-| Speed calculation | A synthetic trajectory covering 10 m in 0.5 s produced 72 km/h |
+## 1. Giới thiệu nhanh
 
-Training used 6,471 images and validation used 548. The 640-pixel, batch-4 run completed 128 epochs at the scheduled cutoff. The bridge demonstration uses assumed dimensions for one road region. Real speed error requires surveyed calibration and independent reference passages. BrnoCompSpeed is a candidate for that evaluation.
+Dự án xây dựng một hệ thống hoàn chỉnh giúp **nhận diện phương tiện giao thông** (xe máy, ô tô, xe buýt, xe tải, xe đạp), **theo dõi mã định danh xuyên khung hình** và **ước lượng vận tốc (km/h)** chỉ từ video của **một camera cố định đặt trên cao** (như cầu vượt bộ hành).
 
-![Validation precision, recall and mAP across 128 epochs](report_visdrone/validation_metrics_by_epoch.png)
+Hệ thống hoạt động theo 4 bước rõ ràng:
+1. **Phát hiện phương tiện (YOLO11n):** Mô hình được tinh chỉnh (*fine-tune*) từ trọng số COCO trên bộ dữ liệu góc nhìn trên cao **VisDrone2019-DET** để bắt tốt xe máy nhỏ ở xa.
+2. **Theo dõi đa đối tượng (ByteTrack):** Gán cho mỗi xe một mã ID ổn định xuyên suốt các khung hình, hạn chế đứt quỹ đạo khi xe chạy sát nhau.
+3. **Chống méo phối cảnh (Homography 4 điểm):** Chiếu điểm tiếp xúc bánh xe (*bottom-center* của hộp bao) từ tọa độ pixel sang tọa độ mét thực trên mặt phẳng đường.
+4. **Tính vận tốc mượt & Hiển thị trên Web:** Tính vận tốc theo cửa sổ trượt 0,5 giây, lọc trung vị 5 mẫu, cảnh báo xe vượt ngưỡng và trực quan hóa bằng giao diện Web có kéo thả vùng đo ROI.
 
-[Checkpoint](runs/traffic/weights/best.pt) · [Training configuration](report_visdrone/args.yaml) · [Per-class results](report_visdrone/best_validation.csv) · [Timing measurements](report_visdrone/benchmark.json)
+---
 
-## Run locally
+## 2. Kết quả thực nghiệm nổi bật
 
-Run from the repository root in the lane-det environment with Python 3.10, Ultralytics, PyTorch, OpenCV, NumPy and lap. Supply the original fixed-camera video locally.
+| Hạng mục đánh giá | Kết quả đạt được |
+| :--- | :--- |
+| **YOLO11n trên tập kiểm định VisDrone2019-DET** (548 ảnh, 21.238 hộp bao, 5 lớp) | Precision **54,7%** · Recall **40,1%** · mAP50 **41,2%** · mAP50–95 **24,8%** |
+| **Nhận diện xe máy (`motor` — cần quan tâm nhất)** | Precision **52,9%** · Recall **41,0%** · AP50 **40,8%** |
+| **Tốc độ xử lý YOLO11n + ByteTrack** (chuỗi giao lộ 275 khung hình) | GPU GTX 1650 SUPER: **76,1 FPS** (30,1 FPS trọn luồng xuất video) · CPU Ryzen 3 3100: **18,7 FPS** |
+| **Thực nghiệm mở rộng trên 13 video thực tế tại Việt Nam** | 9 clip TTNT + 4 clip Cầu Nguyễn Tri Phương: **2.443 mã ID** và **69.343 quan sát** có vận tốc |
 
-Create the output directory with `mkdir -p outputs`. To generate a calibration still from your own clip, use the same decoder as tracking:
+![Diễn biến Precision, Recall và mAP qua 128 epoch](report_visdrone/validation_metrics_by_epoch.png)
+
+---
+
+## 3. Tính năng của ứng dụng Web (`SpeedVision AI`)
+
+- **Kéo thả 4 đỉnh vùng đo ROI (A – B – C – D) trực tiếp trên khung hình** bằng chuột, hiển thị lưới phối cảnh và tự kiểm tra tứ giác lồi theo thời gian thực.
+- **Hai chế độ xử lý linh hoạt:**
+  - *Phân tích nhanh theo ROI mới (2–5 giây):* Tái sử dụng kết quả ByteTrack để tính lại Homography và vận tốc ngay khi thay đổi vùng đo.
+  - *Chạy Full AI Pipeline:* Tải lên bất kỳ video `.mp4`/`.mov` nào để chạy trọn luồng `YOLO11n → ByteTrack → Homography → Video H.264 + CSV`.
+- **Bảng điều khiển thống kê trực quan:** 5 thẻ KPI, biểu đồ phân bố vận tốc, cơ cấu 5 loại xe, cảnh báo vượt ngưỡng tốc độ (đổi khung đỏ), bảng lọc theo từng `Track ID` và xuất tệp **MP4 / CSV**.
+- **Tab Đánh giá Mô hình AI:** Xem trực tiếp kết quả huấn luyện 128 epoch, ma trận nhầm lẫn và benchmark GPU/CPU ngay trên trình duyệt.
+
+![Giao diện kéo thả 4 đỉnh ROI trên SpeedVision AI](docs/web_studio_roi.png)
+
+![Bảng điều khiển thống kê vận tốc và video phủ nhãn](docs/web_dashboard_results.png)
+
+---
+
+## 4. Hướng dẫn cài đặt và chạy nhanh
+
+### Cách 1: Chạy trực tiếp bằng Python (Khuyến nghị)
 
 ```bash
-python -c "import cv2; from src.camera_io import read_video; cv2.imwrite('outputs/bridge_calibration_frame.jpg', next(read_video('IMG_9471.MOV'))[2])"
+# 1. Tạo và kích hoạt môi trường ảo
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Cài đặt thư viện (máy không có GPU rời có thể cài PyTorch bản CPU)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+
+# 3. Khởi động ứng dụng Web
+uvicorn web.server:app --host 0.0.0.0 --port 8000
 ```
 
-1. Export detections with the final model.
+Mở trình duyệt và truy cập: **`http://localhost:8000`**
 
-       python -m src.detector_tracker IMG_9471.MOV runs/traffic/weights/best.pt outputs/bridge_tracks.csv
+### Cách 2: Chạy bằng Docker Compose
 
-   Create the outputs directory first. The CSV uses zero-based frames, recording timestamps and original-resolution pixel coordinates.
+```bash
+docker compose up -d --build
+```
 
-2. Calibrate using four identifiable points on the same flat road surface. Measure their coordinates in a common metric coordinate system. For a measured rectangle use (0,0), (length,0), (length,width), (0,width). Choose points around the measurement area. Use the full decoded frame in the same orientation. The GUI accepts eight numbers following --meters, in the same order as the four clicks.
+Kiểm tra trạng thái dịch vụ tại `http://localhost:8000/health/ready`.
 
-       python -m src.calibrate outputs/bridge_calibration_frame.jpg outputs/calibration.json --meters X1 Y1 X2 Y2 X3 Y3 X4 Y4
+### Chạy kiểm thử tự động
 
-3. Generate the speed overlay and per-observation CSV.
+```bash
+pytest -q
+```
 
-       python -m src.road_speed IMG_9471.MOV outputs/bridge_tracks.csv outputs/calibration.json outputs
+### Chạy từng bước qua dòng lệnh (CLI)
 
-   The box bottom center serves as the ground contact estimate. Estimates start after half a second inside the calibrated region. The estimator resets on gaps over 0.25 seconds and takes a five-estimate median for display. A moved camera or a different road plane needs its own calibration.
+```bash
+# Bước 1: Phát hiện & theo dõi phương tiện, xuất tracks.csv
+python -m src.detector_tracker input_video.mp4 runs/traffic/weights/best.pt outputs/tracks.csv --device cpu
 
-4. Evaluate with independently measured vehicle passages from this same clip. Prepare a CSV with track_id,start_s,end_s,reference_kmh. Leave the ID empty for missed passages. One reference option uses two independently measured road marks and manually timed crossings, with reference_kmh = 3.6 * distance_m / elapsed_s.
+# Bước 2: Chọn 4 điểm mốc mặt đường và lưu calibration.json
+python -m src.calibrate frame.jpg outputs/calibration.json --meters 0 0 3.5 0 3.5 16 0 16
 
-       python -m src.evaluate_speed outputs/speeds.csv reference_passages.csv
+# Bước 3: Tính vận tốc và xuất video phủ nhãn + speeds.csv
+python -m src.road_speed input_video.mp4 outputs/tracks.csv outputs/calibration.json outputs/
+```
 
-   Compare raw-window and smoothed speeds, record matched passage coverage, and inspect missed motorcycles and ID switches. VisDrone detection scores do not measure speed accuracy.
+---
 
-## Data and methods
+## 5. Cấu trúc thư mục chính
 
-- [VisDrone](https://github.com/VisDrone/VisDrone-Dataset) supplied aerial vehicle annotations for detector training and validation.
-- [ByteTrack](https://github.com/ifzhang/ByteTrack) associates detections between consecutive frames.
-- [BrnoCompSpeed](https://github.com/JakubSochor/BrnoCompSpeed) provides fixed-camera speed reference data for future evaluation.
+```text
+tri-tue-nhan-tao-project/
+├── runs/traffic/weights/best.pt   # Trọng số YOLO11n đã fine-tune (5,21 MB)
+├── report_visdrone/               # Biểu đồ huấn luyện, kết quả validation & benchmark
+├── configs/                       # Cấu hình vùng đo ROI mặc định
+├── src/
+│   ├── train.py                   # Chuẩn hóa VisDrone2019-DET và huấn luyện YOLO11n
+│   ├── camera_io.py               # Đọc video kèm dấu thời gian gốc (PTS)
+│   ├── detector_tracker.py        # Nhận diện YOLO11n + theo dõi ByteTrack
+│   ├── calibrate.py               # Công cụ chọn 4 điểm mốc và tính Homography
+│   ├── road_speed.py              # Chiếu tọa độ mét, cửa sổ trượt 0,5s & lọc trung vị
+│   ├── overlay.py                 # Vẽ hộp bao, nhãn không chồng lấn & cảnh báo tốc độ
+│   ├── analytics.py               # Tổng hợp KPI, phân bố tốc độ & bảng Track ID
+│   └── evaluate_speed.py          # Tính MAE, RMSE, Bias với dữ liệu đối chứng thực địa
+├── web/
+│   ├── server.py                  # Backend FastAPI (REST API, xử lý nền, xuất H.264/CSV)
+│   └── static/                    # Giao diện HTML5 Canvas kéo thả ROI & Dashboard
+├── tests/
+│   └── test_speed_math.py         # Kiểm thử đơn vị toán học & API
+├── Dockerfile & docker-compose.yml
+└── README.md
+```
 
-The offline report archive also contains footage, overlays, CSV exports and a Word report starter. Raw footage and dataset archives are excluded from Git.
+---
+
+## 6. Thành viên thực hiện (Nhóm 4)
+
+| STT | Họ và tên | MSSV | Lớp | Tỷ lệ đóng góp |
+| :-: | :--- | :-: | :-: | :-: |
+| 1 | Bùi Đoàn Anh Khoa | 106220178 | 22DT5 | **40%** |
+| 2 | Lê Hữu Phước | 106220147 | 22DT4 | **33%** |
+| 3 | Nguyễn Văn Quốc | 106220188 | 22DT5 | **27%** |

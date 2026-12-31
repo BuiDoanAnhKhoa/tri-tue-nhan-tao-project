@@ -1,0 +1,11 @@
+services:
+  speed-vision-web:
+    build: .
+    container_name: speed-vision-web
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+    volumes:
+      - ./web_jobs:/app/web_jobs
+    restart: unless-stopped

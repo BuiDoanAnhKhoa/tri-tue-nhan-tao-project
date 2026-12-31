@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpeedVision AI — Ước lượng vận tốc phương tiện giao thông</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">SV</div>
+        <div>
+          <h1>SpeedVision AI</h1>
+          <p>Ước lượng vận tốc phương tiện từ camera cố định · YOLO11n + ByteTrack + Homography</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <nav class="tabs" role="tablist">
+          <button class="tab-btn active" data-tab="studio">Phân tích Video &amp; ROI</button>
+          <button class="tab-btn" data-tab="model">Đánh giá Mô hình AI</button>
+        </nav>
+        <span id="health-pill" class="health-pill">Đang kiểm tra máy chủ…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ==================== TAB 1: STUDIO & ANALYTICS ==================== -->
+    <section id="tab-studio" class="tab-panel active">
+      <div class="workspace-grid">
+        <!-- LEFT: INTERACTIVE ROI CANVAS -->
+        <div class="card canvas-card">
+          <div class="card-head">
+            <div>
+              <h2>1. Vùng hiệu chuẩn mặt phẳng đường (ROI)</h2>
+              <p class="muted">Kéo thả trực tiếp 4 đỉnh <strong>A (Xa trái)</strong>, <strong>B (Xa phải)</strong>, <strong>C (Gần phải)</strong>, <strong>D (Gần trái)</strong> ngay trên khung hình.</p>
+            </div>
+            <div class="canvas-actions">
+              <label class="toggle-inline">
+                <input type="checkbox" id="toggle-grid" checked />
+                <span>Lưới phối cảnh</span>
+              </label>
+              <button id="btn-reset-roi" class="btn btn-ghost btn-sm" type="button">Đặt lại ROI</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="roi-canvas"></canvas>
+            <div id="canvas-empty" class="canvas-empty">Đang tải khung hình xem trước…</div>
+          </div>
+
+          <div class="canvas-footer">
+            <div id="roi-status" class="roi-status ok">Tứ giác lồi hợp lệ · Sẵn sàng tính ma trận Homography 3×3</div>
+            <div id="frame-meta" class="frame-meta">—</div>
+          </div>
+
+          <div class="coords-strip" id="coords-strip">
+            <div class="coord-chip"><span>A (Xa trái)</span><strong id="coord-0">—</strong></div>
+            <div class="coord-chip"><span>B (Xa phải)</span><strong id="coord-1">—</strong></div>
+            <div class="coord-chip"><span>C (Gần phải)</span><strong id="coord-2">—</strong></div>
+            <div class="coord-chip"><span>D (Gần trái)</span><strong id="coord-3">—</strong></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: SOURCE SELECTOR & CONTROLS -->
+        <aside class="card control-card">
+          <h2>2. Nguồn video &amp; Tham số</h2>
+
+          <div class="source-switch">
+            <button id="src-btn-clip" class="seg-btn active" type="button">Thư viện 13 clip thực tế</button>
+            <button id="src-btn-upload" class="seg-btn" type="button">Tải video mới (.mp4/.mov)</button>
+          </div>
+
+          <!-- Preset Clips Selector -->
+          <div id="panel-clip" class="source-panel">
+            <label class="field-label" for="clip-select">Chọn clip thử nghiệm có sẵn</label>
+            <select id="clip-select" class="input"></select>
+            <p class="hint">Bao gồm 4 góc quay tại Cầu Nguyễn Tri Phương và 9 clip đường phố Việt Nam (bộ TTNT).</p>
+          </div>
+
+          <!-- Upload Dropzone -->
+          <div id="panel-upload" class="source-panel hidden">
+            <div id="dropzone" class="dropzone">
+              <input type="file" id="file-input" accept=".mp4,.mov,.avi,.mkv" hidden />
+              <div class="dropzone-title">Kéo thả video vào đây hoặc nhấn để chọn</div>
+              <div class="dropzone-sub">Hỗ trợ MP4, MOV · Tự động chuẩn hóa về chiều rộng 960 px</div>
+            </div>
+            <div id="upload-info" class="upload-info hidden"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="input-width">Chiều rộng ROI (m)</label>
+              <input id="input-width" class="input" type="number" step="0.5" min="0.5" value="18" />
+            </div>
+            <div>
+              <label class="field-label" for="input-length">Chiều dài ROI (m)</label>
+              <input id="input-length" class="input" type="number" step="0.5" min="1" value="30" />
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="input-limit">Cảnh báo vượt tốc (km/h)</label>
+              <input id="input-limit" class="input" type="number" step="5" min="10" max="150" value="40" />
+            </div>
+            <div>
+              <label class="field-label" for="input-conf">Ngưỡng tin cậy (conf)</label>
+              <input id="input-conf" class="input" type="number" step="0.05" min="0.05" max="0.9" value="0.15" />
+            </div>
+          </div>
+
+          <div>
+            <label class="field-label" for="input-mode">Chế độ thực thi</label>
+            <select id="input-mode" class="input">
+              <option value="fast_roi">Phân tích nhanh theo ROI mới (tái dùng ByteTrack — 2–5 giây)</option>
+              <option value="full_ai">Chạy Full AI Pipeline (YOLO11n + ByteTrack + Homography)</option>
+            </select>
+          </div>
+
+          <div class="action-stack">
+            <button id="btn-analyze" class="btn btn-primary" type="button">Phân tích video theo vùng ROI</button>
+            <button id="btn-instant" class="btn btn-secondary" type="button">Xem nhanh kết quả dựng sẵn</button>
+          </div>
+
+          <!-- Progress Box -->
+          <div id="progress-box" class="progress-box hidden">
+            <div class="progress-head">
+              <span id="progress-stage">Đang khởi tạo…</span>
+              <strong id="progress-pct">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div id="progress-bar" class="progress-bar" style="width: 0%"></div>
+            </div>
+          </div>
+          <div id="error-box" class="error-box hidden"></div>
+        </aside>
+      </div>
+
+      <!-- ==================== RESULTS & ANALYTICS DASHBOARD ==================== -->
+      <section id="results-section" class="results-section hidden">
+        <div class="section-header">
+          <div>
+            <h2>3. Kết quả phân tích &amp; Bảng điều khiển thống kê</h2>
+            <p id="results-subtitle" class="muted">—</p>
+          </div>
+          <div class="download-actions">
+            <a id="btn-dl-video" class="btn btn-secondary btn-sm" href="#" download>Tải video kết quả (.mp4)</a>
+            <a id="btn-dl-csv" class="btn btn-primary btn-sm" href="#" download>Xuất dữ liệu (.csv)</a>
+          </div>
+        </div>
+
+        <!-- KPI Row -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Phương tiện đo được (ROI)</span>
+            <strong id="kpi-tracks" class="kpi-value">—</strong>
+            <span id="kpi-obs" class="kpi-sub">—</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Vận tốc trung vị</span>
+            <strong id="kpi-median" class="kpi-value accent-blue">—</strong>
+            <span id="kpi-mean" class="kpi-sub">—</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Vận tốc lớn nhất</span>
+            <strong id="kpi-max" class="kpi-value">—</strong>
+            <span id="kpi-range" class="kpi-sub">—</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Tỷ lệ xe máy (Motor)</span>
+            <strong id="kpi-motor" class="kpi-value accent-teal">—</strong>
+            <span id="kpi-duration" class="kpi-sub">—</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Lượt vượt ngưỡng cảnh báo</span>
+            <strong id="kpi-over" class="kpi-value accent-red">—</strong>
+            <span id="kpi-limit-sub" class="kpi-sub">—</span>
+          </div>
+        </div>
+
+        <!-- Video + Charts -->
+        <div class="results-main-grid">
+          <div class="card video-card">
+            <div class="card-head">
+              <h3>Video phủ nhãn ID &amp; Vận tốc</h3>
+              <span class="badge-live">H.264 · Homography ROI</span>
+            </div>
+            <video id="result-video" controls playsinline preload="metadata"></video>
+          </div>
+
+          <div class="charts-col">
+            <div class="card chart-card">
+              <h3>Phân bố vận tốc (km/h)</h3>
+              <div id="chart-histogram" class="chart-box"></div>
+            </div>
+            <div class="card chart-card">
+              <h3>Cơ cấu phương tiện theo 5 lớp</h3>
+              <div id="chart-classes" class="chart-box"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Track Table -->
+        <div class="card table-card">
+          <div class="table-toolbar">
+            <div>
+              <h3>Chi tiết vận tốc theo từng phương tiện (Track ID)</h3>
+              <p class="muted">Sắp xếp giảm dần theo vận tốc trung vị trong vùng đo ROI.</p>
+            </div>
+            <div class="table-filters">
+              <select id="filter-class" class="input input-sm">
+                <option value="all">Tất cả loại xe</option>
+                <option value="motor">Xe máy</option>
+                <option value="car">Ô tô</option>
+                <option value="bicycle">Xe đạp</option>
+                <option value="bus">Xe buýt</option>
+                <option value="truck">Xe tải</option>
+              </select>
+              <input id="filter-search" class="input input-sm" type="text" placeholder="Tìm theo ID…" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Track ID</th>
+                  <th>Loại phương tiện</th>
+                  <th>Số quan sát</th>
+                  <th>Vận tốc trung vị (km/h)</th>
+                  <th>Vận tốc tối đa (km/h)</th>
+                  <th>Khoảng thời gian (s)</th>
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody id="tracks-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== TAB 2: MODEL EVALUATION ==================== -->
+    <section id="tab-model" class="tab-panel">
+      <div class="kpi-grid kpi-4">
+        <div class="kpi-card">
+          <span class="kpi-label">mAP50 (5 lớp VisDrone)</span>
+          <strong class="kpi-value accent-blue">41,2%</strong>
+          <span class="kpi-sub">mAP50–95: 24,8% · 128 epoch</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Xe máy (Motor — Lớp cần quan tâm nhất)</span>
+          <strong class="kpi-value accent-teal">40,8% AP50</strong>
+          <span class="kpi-sub">Precision 52,9% · Recall 41,0%</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Tốc độ GPU (GTX 1650 SUPER)</span>
+          <strong class="kpi-value">76,1 FPS</strong>
+          <span class="kpi-sub">30,1 FPS xuất trọn luồng · CPU 18,7 FPS</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">Thực nghiệm mở rộng</span>
+          <strong class="kpi-value">13 clip thực tế</strong>
+          <span class="kpi-sub">2.443 mã ID · 69.343 quan sát km/h</span>
+        </div>
+      </div>
+
+      <div class="model-tables-grid">
+        <div class="card">
+          <h3>Kết quả đánh giá định lượng trên VisDrone2019-DET (548 ảnh, 21.238 hộp bao)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Lớp</th>
+                  <th>Số mẫu</th>
+                  <th>Precision (%)</th>
+                  <th>Recall (%)</th>
+                  <th>AP50 (%)</th>
+                  <th>AP50–95 (%)</th>
+                </tr>
+              </thead>
+              <tbody id="model-class-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Benchmark hiệu năng suy luận (VisDrone2019-MOT, 275 khung hình)</h3>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Thiết bị</th>
+                  <th>Tracking FPS</th>
+                  <th>Trung vị (ms)</th>
+                  <th>p95 (ms)</th>
+                  <th>Wall FPS</th>
+                </tr>
+              </thead>
+              <tbody id="model-bench-tbody"></tbody>
+            </table>
+          </div>
+          <p class="hint" style="margin-top: 10px;">
+            Trọng số mô hình <code>best.pt</code> dung lượng chỉ <strong>5,21 MB</strong>, đáp ứng xử lý thời gian thực trên GPU tầm trung (30,1 FPS trọn luồng) và vận hành mượt ứng dụng Web trên CPU.
+          </p>
+        </div>
+      </div>
+
+      <div class="figures-grid" id="model-figures-grid"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Nhóm 4 — Môn Trí tuệ Nhân tạo · Trường Đại học Bách khoa — Đại học Đà Nẵng · GVHD: TS. Đào Duy Tuấn
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

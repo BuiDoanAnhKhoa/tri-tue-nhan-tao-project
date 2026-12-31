@@ -1,5 +1,8 @@
 __pycache__/
 *.pyc
+.venv/
+.pytest_cache/
+web_jobs/
 outputs/
 data/*
 !data/sample_tracks.csv
