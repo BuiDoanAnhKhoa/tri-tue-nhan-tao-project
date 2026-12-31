@@ -84,7 +84,7 @@ def _discover_clips() -> dict[str, dict[str, Any]]:
 
     group_labels = {
         "video-cau-nguyen-tri-phuong": "Cầu Nguyễn Tri Phương",
-        "TTNT": "Bộ clip đường phố (TTNT)",
+        "TTNT": "Tuyến phố đô thị (góc cao)",
     }
 
     for roi_file in sorted(wide_dir.glob("*/*/roi.json")):
@@ -189,7 +189,7 @@ class AnalyzeRequest(BaseModel):
     image_xy: list[list[float]] = Field(..., min_length=4, max_length=4)
     width_m: float = Field(default=18.0, gt=0.1, le=200.0)
     length_m: float = Field(default=30.0, gt=0.5, le=500.0)
-    speed_limit_kmh: float = Field(default=40.0, gt=5.0, le=200.0)
+    speed_limit_kmh: float = Field(default=50.0, gt=5.0, le=200.0)
     conf: float = Field(default=0.15, ge=0.05, le=0.95)
     target_fps: int = Field(default=10, ge=0, le=60)
 
@@ -323,7 +323,7 @@ def clip_preview_frame(clip_id: str):
 
 
 @app.get("/api/clips/{clip_id}/precomputed")
-def clip_precomputed(clip_id: str, speed_limit: float = 40.0):
+def clip_precomputed(clip_id: str, speed_limit: float = 50.0):
     clips = _discover_clips()
     clip = clips.get(clip_id)
     if not clip or not clip["has_precomputed"]:

@@ -77,7 +77,7 @@
           <div id="panel-clip" class="source-panel">
             <label class="field-label" for="clip-select">Chọn clip thử nghiệm có sẵn</label>
             <select id="clip-select" class="input"></select>
-            <p class="hint">Bao gồm 4 góc quay tại Cầu Nguyễn Tri Phương và 9 clip đường phố Việt Nam (bộ TTNT).</p>
+            <p class="hint">Bao gồm 4 góc quay tại Cầu Nguyễn Tri Phương và 9 clip đường phố góc camera trên cao.</p>
           </div>
 
           <!-- Upload Dropzone -->
@@ -106,7 +106,7 @@
           <div class="form-grid-2">
             <div>
               <label class="field-label" for="input-limit">Cảnh báo vượt tốc (km/h)</label>
-              <input id="input-limit" class="input" type="number" step="5" min="10" max="150" value="40" />
+              <input id="input-limit" class="input" type="number" step="5" min="10" max="150" value="50" />
             </div>
             <div>
               <label class="field-label" for="input-conf">Ngưỡng tin cậy (conf)</label>
@@ -155,7 +155,7 @@
         </div>
 
         <!-- KPI Row -->
-        <div class="kpi-grid">
+        <div class="kpi-grid kpi-4">
           <div class="kpi-card">
             <span class="kpi-label">Phương tiện đo được (ROI)</span>
             <strong id="kpi-tracks" class="kpi-value">—</strong>
@@ -170,11 +170,6 @@
             <span class="kpi-label">Vận tốc lớn nhất</span>
             <strong id="kpi-max" class="kpi-value">—</strong>
             <span id="kpi-range" class="kpi-sub">—</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Tỷ lệ xe máy (Motor)</span>
-            <strong id="kpi-motor" class="kpi-value accent-teal">—</strong>
-            <span id="kpi-duration" class="kpi-sub">—</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Lượt vượt ngưỡng cảnh báo</span>

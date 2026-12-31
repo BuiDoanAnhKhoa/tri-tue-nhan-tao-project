@@ -396,7 +396,7 @@ function pollJob(jobId) {
 document.getElementById("btn-instant").addEventListener("click", async () => {
   showError(null);
   if (state.sourceType !== "clip" || !state.sourceId) return;
-  const limit = parseFloat(document.getElementById("input-limit").value) || 40;
+  const limit = parseFloat(document.getElementById("input-limit").value) || 50;
   setProgress(true, "Đang nạp kết quả dựng sẵn…", 65);
   try {
     const res = await fetch(`/api/clips/${state.sourceId}/precomputed?speed_limit=${limit}`);
@@ -424,13 +424,11 @@ function renderResults(videoUrl, csvUrl, analytics, subtitle) {
 
   const k = analytics.kpis;
   document.getElementById("kpi-tracks").textContent = k.tracks_with_speed.toLocaleString("vi-VN");
-  document.getElementById("kpi-obs").textContent = `${k.speed_observations.toLocaleString("vi-VN")} quan sát có km/h`;
+  document.getElementById("kpi-obs").textContent = `${k.speed_observations.toLocaleString("vi-VN")} bản ghi · ${k.duration_s}s`;
   document.getElementById("kpi-median").textContent = `${k.median_kmh.toFixed(1)} km/h`;
   document.getElementById("kpi-mean").textContent = `Trung bình: ${k.mean_kmh.toFixed(1)} km/h`;
   document.getElementById("kpi-max").textContent = `${k.max_kmh.toFixed(1)} km/h`;
   document.getElementById("kpi-range").textContent = `Thấp nhất: ${k.min_kmh.toFixed(1)} km/h`;
-  document.getElementById("kpi-motor").textContent = `${k.motor_ratio_pct.toFixed(1)}%`;
-  document.getElementById("kpi-duration").textContent = `Thời lượng clip: ${k.duration_s}s`;
   document.getElementById("kpi-over").textContent = k.overspeed_tracks.toLocaleString("vi-VN");
   document.getElementById("kpi-limit-sub").textContent = `Ngưỡng cảnh báo ≥ ${k.speed_limit_kmh} km/h`;
 
